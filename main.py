@@ -7,6 +7,7 @@ import tempfile
 import time
 import tkinter as tk
 import wave
+import tkinter.font as tkfont 
 
 # winsound は Windows 専用です。ほかのOSでもゲームが起動できるよう、
 # 利用できない場合は Tkinter のシステムベルを効果音の代わりに使います。
@@ -26,6 +27,67 @@ LOG_RADIUS = 82
 START_TIP_Y = 548
 THROW_SPEED = 820
 TARGET_ANGLE = math.pi / 2  # 投げる先の角度。画面では真下を表します。
+
+# 表示言語。"ja"（日本語）か "en"（英語）を指定します。
+LANG = "ja"
+
+# 画面に表示する文字列をまとめた辞書です。翻訳を直したいときはここだけ編集します。
+TEXTS = {
+    "ja": {
+        "window_title": "ナイフ・オービット",
+        "header_sub": "アーケード  /  タイミングゲーム",
+        "header_title": "ナイフ・オービット",
+        "level": "レベル  {level:02d}",
+        "spin_speed": "回転速度  {speed:.2f}",
+        "knives": "ナイフ  {count}",
+        "controls": "スペース / クリック  投げる     •     R  やり直し",
+        "gameover_title": "ゲームオーバー",
+        "gameover_message": "Rキーでもう一度挑戦",
+        "levelup_title": "レベルクリア！",
+        "levelup_message": "レベル {next_level} に進みます",
+    },
+    "en": {
+        "window_title": "Knife Orbit",
+        "header_sub": "ARCADE  /  TIMING GAME",
+        "header_title": "KNIFE ORBIT",
+        "level": "LEVEL  {level:02d}",
+        "spin_speed": "SPIN SPEED  {speed:.2f}",
+        "knives": "KNIVES  {count}",
+        "controls": "SPACE / CLICK  THROW     •     R  RESTART",
+        "gameover_title": "GAME OVER",
+        "gameover_message": "Press R to try again",
+        "levelup_title": "LEVEL CLEAR",
+        "levelup_message": "Get ready for level {next_level}",
+    },
+}
+
+# 日本語を表示できるフォントの候補です。先に見つかったものを使います。
+# Windows / macOS / Linux それぞれの代表的なフォントを並べています。
+FONT_CANDIDATES = [
+    "Yu Gothic UI",
+    "Meiryo UI",
+    "Meiryo",
+    "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN",
+    "Noto Sans CJK JP",
+    "IPAexGothic",
+    "TakaoGothic",
+    "Arial",
+]
+
+
+def t(key, **kwargs):
+    """現在の言語 LANG に合わせた文字列を返す。{} の部分は kwargs で埋める。"""
+    return TEXTS[LANG][key].format(**kwargs)
+
+
+def pick_font_family():
+    """使えるフォントの中から、候補リストで最も先頭に近いものを選ぶ。"""
+    available = set(tkfont.families())
+    for name in FONT_CANDIDATES:
+        if name in available:
+            return name
+    return "TkDefaultFont"
 
 
 def create_wav_file(kind, sample_rate=44100):
@@ -144,7 +206,8 @@ class KnifeOrbitGame:
     def __init__(self, root):
         """ウィンドウ、入力操作、最初のレベルを準備する。"""
         self.root = root
-        self.root.title("Knife Orbit")
+        self.font_family = pick_font_family()
+        self.root.title(t("window_title"))
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
 
@@ -273,6 +336,10 @@ class KnifeOrbitGame:
 
     # --- 画面描画 ---
 
+    def font(self, size, bold=False):
+        """選んだフォントでサイズと太文字を指定したタプルを返す。"""
+        return(self.font_family, size, "bold") if bold else (self.font_family, size)
+
     def draw(self):
         """画面を消してから、背景上に各パーツを順番に描く。"""
         self.canvas.delete("all")
@@ -288,32 +355,32 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             46,
             37,
-            text="ARCADE  /  TIMING GAME",
+            text=t("header_sub"),
             anchor="w",
             fill="#8e9aaa",
-            font=("Arial", 10, "bold"),
+            font=self.font(10, bold=True),
         )
         self.canvas.create_text(
             44,
             72,
-            text="KNIFE ORBIT",
+            text=t("header_title"),
             anchor="w",
             fill="#f2f4f7",
-            font=("Arial", 24, "bold"),
+            font=self.font(24, bold=True),
         )
 
         self.canvas.create_text(
             666,
             43,
-            text=f"LEVEL  {self.level:02d}",
+            text=t("level", level=self.level),
             anchor="w",
             fill="#f2bd68",
-            font=("Arial", 13, "bold"),
+            font=self.font(13, bold=True),
         )
         self.canvas.create_text(
             666,
             70,
-            text=f"SPIN SPEED  {self.rotation_speed:.2f}",
+            text=t("spin_speed",speed=self.rotation_speed),
             anchor="w",
             fill="#aeb8c5",
             font=("Arial", 10),
@@ -491,18 +558,18 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             48,
             657,
-            text=f"KNIVES  {self.knives_left}",
+            text=t("knives", count=self.knives_left),
             anchor="w",
             fill="#f2f4f7",
-            font=("Arial", 15, "bold"),
+            font=self.font(15, bold=True),
         )
         self.canvas.create_text(
             WIDTH - 48,
             657,
-            text="SPACE / CLICK  THROW     •     R  RESTART",
+            text=t("controls"),
             anchor="e",
             fill="#aeb8c5",
-            font=("Arial", 10, "bold"),
+            font=self.font(10, bold=True),
         )
 
     def draw_overlay(self):
@@ -527,12 +594,12 @@ class KnifeOrbitGame:
         )
 
         if self.state == "gameover":
-            title = "GAME OVER"
-            message = "Press R to try again"
+            title = t("gameover_title")
+            message = t("gameover_message")
             color = "#ff8c78"
         else:
-            title = "LEVEL CLEAR"
-            message = f"Get ready for level {self.level + 1}"
+            title = t("levelup_title")
+            message = t("levelup_message", next_level=self.level +1)
             color = "#f2bd68"
 
         self.canvas.create_text(
@@ -540,14 +607,14 @@ class KnifeOrbitGame:
             315,
             text=title,
             fill=color,
-            font=("Arial", 26, "bold"),
+            font=self.font(26, bold=True),
         )
         self.canvas.create_text(
             CENTER_X,
             365,
             text=message,
             fill="#d5dbe3",
-            font=("Arial", 12),
+            font=self.font(12),
         )
 
 
