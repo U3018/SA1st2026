@@ -177,12 +177,12 @@ class KnifeOrbitGame:
     def start_level(self):
         """現在のレベルに必要な本数・回転速度などを初期化する。"""
         # READMEのルールに合わせ、レベル n では n + 9 本を用意します。
-        self.knives_left = self.level + 9
+        self.knives_left = self.level *2 + 3
         self.rotation = 0.0
 
         # レベルが上がるごとに回転を速くします。偶数レベルは逆向きです。
         self.rotation_direction = 1 if self.level % 2 == 1 else -1
-        self.rotation_speed = min(0.7 + (self.level - 1) * 0.16, 2.8)
+        self.rotation_speed = min(1.7 + (self.level - 1) * 0.16, 5.6)
 
         # 最初から丸太に1本刺しておき、避ける対象を作ります。
         # angle は丸太に対する相対角度で、回転中も丸太と一緒に動きます。
@@ -245,7 +245,7 @@ class KnifeOrbitGame:
             ) - math.pi
 
             # 角度が近すぎる場合は、既存のナイフに当たったとみなします。
-            if abs(difference) < 0.22:
+            if abs(difference) < 0.11:
                 collided = True
                 break
 
