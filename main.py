@@ -245,7 +245,7 @@ class KnifeOrbitGame:
             ) - math.pi
 
             # 角度が近すぎる場合は、既存のナイフに当たったとみなします。
-            if abs(difference) < 0.22:
+            if abs(difference) < 0.11:
                 collided = True
                 break
 
