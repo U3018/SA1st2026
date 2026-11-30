@@ -182,7 +182,7 @@ class KnifeOrbitGame:
 
         # レベルが上がるごとに回転を速くします。偶数レベルは逆向きです。
         self.rotation_direction = 1 if self.level % 2 == 1 else -1
-        self.rotation_speed = min(1.7 + (self.level - 1) * 0.16, 2.8)
+        self.rotation_speed = min(1.7 + (self.level - 1) * 0.16, 5.6)
 
         # 最初から丸太に1本刺しておき、避ける対象を作ります。
         # angle は丸太に対する相対角度で、回転中も丸太と一緒に動きます。
