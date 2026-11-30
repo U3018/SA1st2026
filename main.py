@@ -177,7 +177,7 @@ class KnifeOrbitGame:
     def start_level(self):
         """現在のレベルに必要な本数・回転速度などを初期化する。"""
         # READMEのルールに合わせ、レベル n では n + 9 本を用意します。
-        self.knives_left = self.level + 9
+        self.knives_left = self.level *2 + 3
         self.rotation = 0.0
 
         # レベルが上がるごとに回転を速くします。偶数レベルは逆向きです。
