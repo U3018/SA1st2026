@@ -7,7 +7,8 @@ import tempfile
 import time
 import tkinter as tk
 import wave
-import tkinter.font as tkfont 
+import tkinter.font as tkfont
+import platform
 
 # winsound は Windows 専用です。ほかのOSでもゲームが起動できるよう、
 # 利用できない場合は Tkinter のシステムベルを効果音の代わりに使います。
@@ -61,18 +62,72 @@ TEXTS = {
     },
 }
 
-# 日本語を表示できるフォントの候補です。先に見つかったものを使います。
-# Windows / macOS / Linux それぞれの代表的なフォントを並べています。
-FONT_CANDIDATES = [
+# 日本語の文字を収録している代表的なフォント名です。
+# OSごとの標準フォントを先に調べ、他の候補も続けて確認します。
+FONT_CANDIDATES_BY_OS = {
+    "Windows": [
+        "Yu Gothic UI",
+        "游ゴシック UI",
+        "Yu Gothic",
+        "游ゴシック",
+        "Meiryo UI",
+        "メイリオ UI",
+        "Meiryo",
+        "メイリオ",
+        "BIZ UDPGothic",
+        "BIZ UDPゴシック",
+        "MS UI Gothic",
+        "ＭＳ ＵＩ ゴシック",
+        "MS PGothic",
+        "ＭＳ Ｐゴシック",
+        "MS Gothic",
+        "ＭＳ ゴシック",
+    ],
+    "Darwin": [
+        "Hiragino Sans",
+        "Hiragino Kaku Gothic ProN",
+        "YuGothic",
+        "Osaka",
+    ],
+    "Linux": [
+        "Noto Sans CJK JP",
+        "Noto Sans JP",
+        "IPAexGothic",
+        "IPAGothic",
+        "TakaoGothic",
+        "VL Gothic",
+        "Kochi Gothic",
+    ],
+}
+
+FONT_FALLBACK_CANDIDATES = [
+    "Noto Sans CJK JP",
+    "Noto Sans JP",
+    "IPAexGothic",
+    "IPAGothic",
+    "TakaoGothic",
+    "VL Gothic",
+    "Kochi Gothic",
     "Yu Gothic UI",
+    "游ゴシック UI",
+    "Yu Gothic",
+    "游ゴシック",
     "Meiryo UI",
+    "メイリオ UI",
     "Meiryo",
+    "メイリオ",
+    "BIZ UDPGothic",
+    "BIZ UDPゴシック",
+    "MS UI Gothic",
+    "ＭＳ ＵＩ ゴシック",
+    "MS PGothic",
+    "ＭＳ Ｐゴシック",
+    "MS Gothic",
+    "ＭＳ ゴシック",
     "Hiragino Sans",
     "Hiragino Kaku Gothic ProN",
-    "Noto Sans CJK JP",
-    "IPAexGothic",
-    "TakaoGothic",
-    "Arial",
+    "YuGothic",
+    "Osaka",
 ]
 
 
@@ -81,13 +136,20 @@ def t(key, **kwargs):
     return TEXTS[LANG][key].format(**kwargs)
 
 
-def pick_font_family():
-    """使えるフォントの中から、候補リストで最も先頭に近いものを選ぶ。"""
-    available = set(tkfont.families())
-    for name in FONT_CANDIDATES:
-        if name in available:
-            return name
-    return "TkDefaultFont"
+def pick_font_family(root):
+    """インストール済みの日本語フォントを選ぶ。"""
+    available = {name.casefold(): name for name in tkfont.families(root=root)}
+    os_name = platform.system()
+    candidates = FONT_CANDIDATES_BY_OS.get(os_name, []) + FONT_FALLBACK_CANDIDATES
+
+    for name in candidates:
+        installed_name = available.get(name.casefold())
+        if installed_name:
+            return installed_name
+
+    # 日本語フォントが候補名で見つからない場合は、OS/Tkの既定フォントに任せます。
+    # Arialのように日本語グリフを持たないことが多いフォントには固定しません。
+    return tkfont.nametofont("TkDefaultFont", root=root).actual("family")
 
 
 def create_wav_file(kind, sample_rate=44100):
@@ -206,7 +268,7 @@ class KnifeOrbitGame:
     def __init__(self, root):
         """ウィンドウ、入力操作、最初のレベルを準備する。"""
         self.root = root
-        self.font_family = pick_font_family()
+        self.font_family = pick_font_family(root)
         self.root.title(t("window_title"))
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
@@ -380,10 +442,10 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             666,
             70,
-            text=t("spin_speed",speed=self.rotation_speed),
+            text=t("spin_speed", speed=self.rotation_speed),
             anchor="w",
             fill="#aeb8c5",
-            font=("Arial", 10),
+            font=self.font(10),
         )
         self.canvas.create_line(44, 105, WIDTH - 44, 105, fill="#303843", width=1)
 
@@ -599,7 +661,7 @@ class KnifeOrbitGame:
             color = "#ff8c78"
         else:
             title = t("levelup_title")
-            message = t("levelup_message", next_level=self.level +1)
+            message = t("levelup_message", next_level=self.level + 1)
             color = "#f2bd68"
 
         self.canvas.create_text(
