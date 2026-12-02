@@ -1,8 +1,11 @@
 import atexit
+import ctypes
+import ctypes.util
 import math
 import os
 import random
 import struct
+import sys
 import tempfile
 import time
 import tkinter as tk
@@ -183,6 +186,7 @@ class KnifeOrbitGame:
         """ウィンドウ、入力操作、最初のレベルを準備する。"""
         self.root = root
         self._fonts = {}
+        self.font_family = pick_font_family(root)
         self.root.title(t("window_title"))
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
@@ -313,10 +317,12 @@ class KnifeOrbitGame:
     # --- 画面描画 ---
 
     def font(self, size, bold=False):
-        """Tkの標準フォントを複製し、サイズと太さを指定する。"""
+        """選択した日本語フォントでサイズと太さを指定する。"""
         key = (size, bold)
         if key not in self._fonts:
-            self._fonts[key] = create_ui_font(self.root, size, bold)
+            self._fonts[key] = create_ui_font(
+                self.root, self.font_family, size, bold
+            )
         return self._fonts[key]
 
     def draw(self):
@@ -599,19 +605,122 @@ class KnifeOrbitGame:
 
 def main():
     """Tkinterウィンドウを作成してゲームを起動する。"""
+    register_bundled_font()
     root = tk.Tk()
     KnifeOrbitGame(root)
     root.mainloop()
 
 
 # --- フォント設定 ---
-# OS/Tkが選ぶ標準フォントから字形を解決します。日本語を収録していない
-# 個別フォント名へ固定せず、システム側の日本語フォントフォールバックを使います。
-def create_ui_font(root, size, bold=False):
-    """Tk標準フォントを複製し、画面表示用のサイズと太さを設定する。"""
-    font = tkfont.nametofont("TkDefaultFont", root=root).copy()
-    font.configure(size=size, weight="bold" if bold else "normal")
-    return font
+# 日本語フォントがない環境でも確実に字形を表示できるよう、同梱フォントを
+# 起動時にプロセス内だけで登録し、登録できた日本語フォントを優先して使います。
+BUNDLED_FONT_NAME = "Noto Sans JP"
+BUNDLED_FONT_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "assets",
+    "fonts",
+    "NotoSansJP[wght].ttf",
+)
+SYSTEM_JAPANESE_FONTS = (
+    "Noto Sans CJK JP",
+    "Noto Sans JP",
+    "IPAexGothic",
+    "IPAGothic",
+    "Yu Gothic UI",
+    "Yu Gothic",
+    "Meiryo UI",
+    "Meiryo",
+    "Hiragino Sans",
+)
+_FONTCONFIG_LIBRARY = None
+
+
+def register_bundled_font():
+    """同梱フォントを現在のプロセスだけで利用できるよう登録する。"""
+    if not os.path.isfile(BUNDLED_FONT_PATH):
+        return False
+
+    try:
+        if sys.platform == "win32":
+            add_font = ctypes.windll.gdi32.AddFontResourceExW
+            add_font.argtypes = (ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p)
+            add_font.restype = ctypes.c_int
+            return bool(add_font(BUNDLED_FONT_PATH, 0x10, None))  # FR_PRIVATE
+
+        if sys.platform == "darwin":
+            core_foundation = ctypes.CDLL(
+                ctypes.util.find_library("CoreFoundation")
+            )
+            core_text = ctypes.CDLL(ctypes.util.find_library("CoreText"))
+            create_url = core_foundation.CFURLCreateFromFileSystemRepresentation
+            create_url.argtypes = (
+                ctypes.c_void_p,
+                ctypes.c_char_p,
+                ctypes.c_long,
+                ctypes.c_ubyte,
+            )
+            create_url.restype = ctypes.c_void_p
+            register_url = core_text.CTFontManagerRegisterFontsForURL
+            register_url.argtypes = (
+                ctypes.c_void_p,
+                ctypes.c_uint,
+                ctypes.c_void_p,
+            )
+            register_url.restype = ctypes.c_ubyte
+            release = core_foundation.CFRelease
+            release.argtypes = (ctypes.c_void_p,)
+
+            path_bytes = os.fsencode(BUNDLED_FONT_PATH)
+            font_url = create_url(None, path_bytes, len(path_bytes), False)
+            if not font_url:
+                return False
+            try:
+                return bool(register_url(font_url, 1, None))  # process scope
+            finally:
+                release(font_url)
+
+        if sys.platform.startswith("linux"):
+            global _FONTCONFIG_LIBRARY
+            library_name = ctypes.util.find_library("fontconfig")
+            if not library_name:
+                return False
+            _FONTCONFIG_LIBRARY = ctypes.CDLL(library_name)
+            get_config = _FONTCONFIG_LIBRARY.FcConfigGetCurrent
+            get_config.restype = ctypes.c_void_p
+            add_font = _FONTCONFIG_LIBRARY.FcConfigAppFontAddFile
+            add_font.argtypes = (ctypes.c_void_p, ctypes.c_char_p)
+            add_font.restype = ctypes.c_int
+            build_fonts = _FONTCONFIG_LIBRARY.FcConfigBuildFonts
+            build_fonts.argtypes = (ctypes.c_void_p,)
+            build_fonts.restype = ctypes.c_int
+
+            config = get_config()
+            if not config or not add_font(config, os.fsencode(BUNDLED_FONT_PATH)):
+                return False
+            return bool(build_fonts(config))
+    except (AttributeError, OSError, TypeError, ValueError):
+        return False
+
+    return False
+
+
+def pick_font_family(root):
+    """利用可能な日本語フォントを選び、なければTk標準フォントを使う。"""
+    available = {name.casefold(): name for name in tkfont.families(root=root)}
+    for family in (BUNDLED_FONT_NAME,) + SYSTEM_JAPANESE_FONTS:
+        if family.casefold() in available:
+            return available[family.casefold()]
+    return tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+
+
+def create_ui_font(root, family, size, bold=False):
+    """指定したフォントで、画面表示用のサイズと太さを設定する。"""
+    return tkfont.Font(
+        root=root,
+        family=family,
+        size=size,
+        weight="bold" if bold else "normal",
+    )
 
 
 # このファイルを直接実行したときだけゲームを起動します。
