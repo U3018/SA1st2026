@@ -29,3 +29,10 @@ pythonのみ使用
 →print,forなどを用いた初学者にも扱いやすいもの
 編集しやすいようにdefを用いて分散
 →Cのプロトタイプ宣言、reactのcomponentsのようなもの
+
+・起動するために
+python3 main.py を打ち込む
+起動できない場合
+sudo apt update
+sudo apt install python3-tk
+python3 -c "import tkinter" でエラーが出なければOK
