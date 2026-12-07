@@ -1,12 +1,16 @@
 import atexit
+import ctypes
+import ctypes.util
 import math
 import os
 import random
 import struct
+import sys
 import tempfile
 import time
 import tkinter as tk
 import wave
+import tkinter.font as tkfont
 
 # winsound は Windows 専用です。ほかのOSでもゲームが起動できるよう、
 # 利用できない場合は Tkinter のシステムベルを効果音の代わりに使います。
@@ -26,6 +30,51 @@ LOG_RADIUS = 82
 START_TIP_Y = 548
 THROW_SPEED = 820
 TARGET_ANGLE = math.pi / 2  # 投げる先の角度。画面では真下を表します。
+
+# 表示言語。"ja"（日本語）か "en"（英語）を指定します。
+LANG = "ja"
+
+# 画面に表示する文字列をまとめた辞書です。翻訳を直したいときはここだけ編集します。
+TEXTS = {
+    "ja": {
+        "window_title": "ナイフ・オービット",
+        "header_sub": "アーケード  /  タイミングゲーム",
+        "header_title": "ナイフ・オービット",
+        "level": "レベル  {level:02d}",
+        "spin_speed": "回転速度  {speed:.2f}",
+        "knives": "ナイフ  {count}",
+        "score": "スコア  {score:04d}",
+        "best_level": "最高記録 {score:04d}　レベル {level:02d}",
+        "final_score": "今回のスコア  {score:04d}",
+        "session_best": "起動中の最高記録  {score:04d}",
+        "controls": "スペース / クリック  投げる     •     R  やり直し",
+        "gameover_title": "ゲームオーバー",
+        "gameover_message": "Rキーでもう一度挑戦",
+        "levelup_title": "レベルクリア！",
+        "levelup_message": "レベル {next_level} に進みます",
+    },
+    "en": {
+        "window_title": "Knife Orbit",
+        "header_sub": "ARCADE  /  TIMING GAME",
+        "header_title": "KNIFE ORBIT",
+        "level": "LEVEL  {level:02d}",
+        "spin_speed": "SPIN SPEED  {speed:.2f}",
+        "knives": "KNIVES  {count}",
+        "score": "SCORE  {score:04d}",
+        "best_level": "BEST {score:04d}     LEVEL {level:02d}",
+        "final_score": "FINAL SCORE  {score:04d}",
+        "session_best": "SESSION BEST  {score:04d}",
+        "controls": "SPACE / CLICK  THROW     •     R  RESTART",
+        "gameover_title": "GAME OVER",
+        "gameover_message": "Press R to try again",
+        "levelup_title": "LEVEL CLEAR",
+        "levelup_message": "Get ready for level {next_level}",
+    },
+}
+
+def t(key, **kwargs):
+    """現在の言語 LANG に合わせた文字列を返す。{} の部分は kwargs で埋める。"""
+    return TEXTS[LANG][key].format(**kwargs)
 
 
 def create_wav_file(kind, sample_rate=44100):
@@ -144,7 +193,9 @@ class KnifeOrbitGame:
     def __init__(self, root):
         """ウィンドウ、入力操作、最初のレベルを準備する。"""
         self.root = root
-        self.root.title("Knife Orbit")
+        self._fonts = {}
+        self.font_family = pick_font_family(root)
+        self.root.title(t("window_title"))
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
 
@@ -286,6 +337,15 @@ class KnifeOrbitGame:
 
     # --- 画面描画 ---
 
+    def font(self, size, bold=False):
+        """選択した日本語フォントでサイズと太さを指定する。"""
+        key = (size, bold)
+        if key not in self._fonts:
+            self._fonts[key] = create_ui_font(
+                self.root, self.font_family, size, bold
+            )
+        return self._fonts[key]
+
     def draw(self):
         """画面を消してから、背景上に各パーツを順番に描く。"""
         self.canvas.delete("all")
@@ -301,43 +361,43 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             46,
             37,
-            text="ARCADE  /  TIMING GAME",
+            text=t("header_sub"),
             anchor="w",
             fill="#8e9aaa",
-            font=("Arial", 10, "bold"),
+            font=self.font(10, bold=True),
         )
         self.canvas.create_text(
             44,
             72,
-            text="KNIFE ORBIT",
+            text=t("header_title"),
             anchor="w",
             fill="#f2f4f7",
-            font=("Arial", 24, "bold"),
+            font=self.font(24, bold=True),
         )
 
         self.canvas.create_text(
             666,
             43,
-            text=f"SCORE  {self.score:04d}",
+            text=t("score", score=self.score),
             anchor="w",
             fill="#f2bd68",
-            font=("Arial", 13, "bold"),
+            font=self.font(13, bold=True),
         )
         self.canvas.create_text(
             666,
             70,
-            text=f"BEST  {self.best_score:04d}     LEVEL  {self.level:02d}",
+            text=t("best_level", score=self.best_score, level=self.level),
             anchor="w",
             fill="#aeb8c5",
-            font=("Arial", 10),
+            font=self.font(10),
         )
         self.canvas.create_text(
             666,
             91,
-            text=f"SPIN SPEED  {self.rotation_speed:.2f}",
+            text=t("spin_speed", speed=self.rotation_speed),
             anchor="w",
             fill="#aeb8c5",
-            font=("Arial", 10),
+            font=self.font(10),
         )
         self.canvas.create_line(44, 105, WIDTH - 44, 105, fill="#303843", width=1)
 
@@ -512,18 +572,18 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             48,
             657,
-            text=f"KNIVES  {self.knives_left}",
+            text=t("knives", count=self.knives_left),
             anchor="w",
             fill="#f2f4f7",
-            font=("Arial", 15, "bold"),
+            font=self.font(15, bold=True),
         )
         self.canvas.create_text(
             WIDTH - 48,
             657,
-            text="SPACE / CLICK  THROW     •     R  RESTART",
+            text=t("controls"),
             anchor="e",
             fill="#aeb8c5",
-            font=("Arial", 10, "bold"),
+            font=self.font(10, bold=True),
         )
 
     def draw_overlay(self):
@@ -548,52 +608,162 @@ class KnifeOrbitGame:
         )
 
         if self.state == "gameover":
-            title = "GAME OVER"
+            title = t("gameover_title")
+            message = t("gameover_message")
             color = "#ff8c78"
         else:
-            title = "LEVEL CLEAR"
+            title = t("levelup_title")
+            message = t("levelup_message", next_level=self.level + 1)
             color = "#f2bd68"
 
         self.canvas.create_text(
             CENTER_X,
-            285,
+            285 if self.state == "gameover" else 315,
             text=title,
             fill=color,
-            font=("Arial", 26, "bold"),
+            font=self.font(26, bold=True),
         )
         if self.state == "gameover":
             self.canvas.create_text(
                 CENTER_X,
                 340,
-                text=f"FINAL SCORE  {self.score:04d}",
+                text=t("final_score", score=self.score),
                 fill="#d5dbe3",
-                font=("Arial", 15, "bold"),
+                font=self.font(15, bold=True),
             )
             self.canvas.create_text(
                 CENTER_X,
                 375,
-                text=f"SESSION BEST  {self.best_score:04d}",
+                text=t("session_best", score=self.best_score),
                 fill="#f2bd68",
-                font=("Arial", 15, "bold"),
+                font=self.font(15, bold=True),
             )
-            message = "Press R to try again"
-        else:
-            message = f"Get ready for level {self.level + 1}"
-
         self.canvas.create_text(
             CENTER_X,
-            420,
+            420 if self.state == "gameover" else 365,
             text=message,
             fill="#d5dbe3",
-            font=("Arial", 12),
+            font=self.font(12),
         )
-
 
 def main():
     """Tkinterウィンドウを作成してゲームを起動する。"""
+    register_bundled_font()
     root = tk.Tk()
     KnifeOrbitGame(root)
     root.mainloop()
+
+
+# --- フォント設定 ---
+# 日本語フォントがない環境でも確実に字形を表示できるよう、同梱フォントを
+# 起動時にプロセス内だけで登録し、登録できた日本語フォントを優先して使います。
+BUNDLED_FONT_NAME = "Noto Sans JP"
+BUNDLED_FONT_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "assets",
+    "fonts",
+    "NotoSansJP[wght].ttf",
+)
+SYSTEM_JAPANESE_FONTS = (
+    "Noto Sans CJK JP",
+    "Noto Sans JP",
+    "IPAexGothic",
+    "IPAGothic",
+    "Yu Gothic UI",
+    "Yu Gothic",
+    "Meiryo UI",
+    "Meiryo",
+    "Hiragino Sans",
+)
+_FONTCONFIG_LIBRARY = None
+
+
+def register_bundled_font():
+    """同梱フォントを現在のプロセスだけで利用できるよう登録する。"""
+    if not os.path.isfile(BUNDLED_FONT_PATH):
+        return False
+
+    try:
+        if sys.platform == "win32":
+            add_font = ctypes.windll.gdi32.AddFontResourceExW
+            add_font.argtypes = (ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p)
+            add_font.restype = ctypes.c_int
+            return bool(add_font(BUNDLED_FONT_PATH, 0x10, None))  # FR_PRIVATE
+
+        if sys.platform == "darwin":
+            core_foundation = ctypes.CDLL(
+                ctypes.util.find_library("CoreFoundation")
+            )
+            core_text = ctypes.CDLL(ctypes.util.find_library("CoreText"))
+            create_url = core_foundation.CFURLCreateFromFileSystemRepresentation
+            create_url.argtypes = (
+                ctypes.c_void_p,
+                ctypes.c_char_p,
+                ctypes.c_long,
+                ctypes.c_ubyte,
+            )
+            create_url.restype = ctypes.c_void_p
+            register_url = core_text.CTFontManagerRegisterFontsForURL
+            register_url.argtypes = (
+                ctypes.c_void_p,
+                ctypes.c_uint,
+                ctypes.c_void_p,
+            )
+            register_url.restype = ctypes.c_ubyte
+            release = core_foundation.CFRelease
+            release.argtypes = (ctypes.c_void_p,)
+
+            path_bytes = os.fsencode(BUNDLED_FONT_PATH)
+            font_url = create_url(None, path_bytes, len(path_bytes), False)
+            if not font_url:
+                return False
+            try:
+                return bool(register_url(font_url, 1, None))  # process scope
+            finally:
+                release(font_url)
+
+        if sys.platform.startswith("linux"):
+            global _FONTCONFIG_LIBRARY
+            library_name = ctypes.util.find_library("fontconfig")
+            if not library_name:
+                return False
+            _FONTCONFIG_LIBRARY = ctypes.CDLL(library_name)
+            get_config = _FONTCONFIG_LIBRARY.FcConfigGetCurrent
+            get_config.restype = ctypes.c_void_p
+            add_font = _FONTCONFIG_LIBRARY.FcConfigAppFontAddFile
+            add_font.argtypes = (ctypes.c_void_p, ctypes.c_char_p)
+            add_font.restype = ctypes.c_int
+            build_fonts = _FONTCONFIG_LIBRARY.FcConfigBuildFonts
+            build_fonts.argtypes = (ctypes.c_void_p,)
+            build_fonts.restype = ctypes.c_int
+
+            config = get_config()
+            if not config or not add_font(config, os.fsencode(BUNDLED_FONT_PATH)):
+                return False
+            return bool(build_fonts(config))
+    except (AttributeError, OSError, TypeError, ValueError):
+        return False
+
+    return False
+
+
+def pick_font_family(root):
+    """利用可能な日本語フォントを選び、なければTk標準フォントを使う。"""
+    available = {name.casefold(): name for name in tkfont.families(root=root)}
+    for family in (BUNDLED_FONT_NAME,) + SYSTEM_JAPANESE_FONTS:
+        if family.casefold() in available:
+            return available[family.casefold()]
+    return tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+
+
+def create_ui_font(root, family, size, bold=False):
+    """指定したフォントで、画面表示用のサイズと太さを設定する。"""
+    return tkfont.Font(
+        root=root,
+        family=family,
+        size=size,
+        weight="bold" if bold else "normal",
+    )
 
 
 # このファイルを直接実行したときだけゲームを起動します。
