@@ -598,9 +598,9 @@ class KnifeOrbitGame:
             outline="",
         )
         self.canvas.create_rectangle(
-            250,
+            225,
             240,
-            650,
+            675,
             460,
             fill="#202630",
             outline="#586372",
@@ -645,7 +645,6 @@ class KnifeOrbitGame:
             fill="#d5dbe3",
             font=self.font(12),
         )
-
 
 def main():
     """Tkinterウィンドウを作成してゲームを起動する。"""
