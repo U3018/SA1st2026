@@ -43,6 +43,10 @@ TEXTS = {
         "level": "レベル  {level:02d}",
         "spin_speed": "回転速度  {speed:.2f}",
         "knives": "ナイフ  {count}",
+        "score": "スコア  {score:04d}",
+        "best_level": "最高記録 {score:04d}　レベル {level:02d}",
+        "final_score": "今回のスコア  {score:04d}",
+        "session_best": "起動中の最高記録  {score:04d}",
         "controls": "スペース / クリック  投げる     •     R  やり直し",
         "gameover_title": "ゲームオーバー",
         "gameover_message": "Rキーでもう一度挑戦",
@@ -56,6 +60,10 @@ TEXTS = {
         "level": "LEVEL  {level:02d}",
         "spin_speed": "SPIN SPEED  {speed:.2f}",
         "knives": "KNIVES  {count}",
+        "score": "SCORE  {score:04d}",
+        "best_level": "BEST {score:04d}     LEVEL {level:02d}",
+        "final_score": "FINAL SCORE  {score:04d}",
+        "session_best": "SESSION BEST  {score:04d}",
         "controls": "SPACE / CLICK  THROW     •     R  RESTART",
         "gameover_title": "GAME OVER",
         "gameover_message": "Press R to try again",
@@ -191,6 +199,11 @@ class KnifeOrbitGame:
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
 
+        # スコア記録はこのウィンドウを開いている間だけ保持します。
+        self.score = 0
+        self.score_records = []
+        self.best_score = 0
+
         # Canvas（描画用の領域）に丸太、ナイフ、文字を描きます。
         self.canvas = tk.Canvas(
             root,
@@ -245,6 +258,7 @@ class KnifeOrbitGame:
     def restart(self, event=None):
         """ゲームオーバー時などに、レベル1から再開する。"""
         self.level = 1
+        self.score = 0
         self.start_level()
 
     def update(self):
@@ -294,6 +308,7 @@ class KnifeOrbitGame:
 
         if collided:
             self.state = "gameover"
+            self.record_score()
             self.sound.play("gameover")
             return
 
@@ -301,11 +316,17 @@ class KnifeOrbitGame:
         # 投げ先の画面角度から現在の丸太の回転角を引き、
         # 丸太に対する角度として保存します。これで一緒に回転します。
         self.knives.append({"angle": TARGET_ANGLE - self.rotation})
+        self.score += 1
         if self.knives_left == 0:
             self.state = "levelup"
             self.root.after(1100, self.next_level)
         else:
             self.state = "playing"
+
+    def record_score(self):
+        """今回の最終スコアを記録し、起動中の最高記録を更新する。"""
+        self.score_records.append(self.score)
+        self.best_score = max(self.score_records)
 
     def next_level(self):
         """レベルクリア表示の後、次のレベルを開始する。"""
@@ -357,7 +378,7 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             666,
             43,
-            text=t("level", level=self.level),
+            text=t("score", score=self.score),
             anchor="w",
             fill="#f2bd68",
             font=self.font(13, bold=True),
@@ -365,6 +386,14 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             666,
             70,
+            text=t("best_level", score=self.best_score, level=self.level),
+            anchor="w",
+            fill="#aeb8c5",
+            font=self.font(10),
+        )
+        self.canvas.create_text(
+            666,
+            91,
             text=t("spin_speed", speed=self.rotation_speed),
             anchor="w",
             fill="#aeb8c5",
@@ -570,9 +599,9 @@ class KnifeOrbitGame:
         )
         self.canvas.create_rectangle(
             250,
-            260,
+            240,
             650,
-            420,
+            460,
             fill="#202630",
             outline="#586372",
             width=2,
@@ -589,14 +618,29 @@ class KnifeOrbitGame:
 
         self.canvas.create_text(
             CENTER_X,
-            315,
+            285 if self.state == "gameover" else 315,
             text=title,
             fill=color,
             font=self.font(26, bold=True),
         )
+        if self.state == "gameover":
+            self.canvas.create_text(
+                CENTER_X,
+                340,
+                text=t("final_score", score=self.score),
+                fill="#d5dbe3",
+                font=self.font(15, bold=True),
+            )
+            self.canvas.create_text(
+                CENTER_X,
+                375,
+                text=t("session_best", score=self.best_score),
+                fill="#f2bd68",
+                font=self.font(15, bold=True),
+            )
         self.canvas.create_text(
             CENTER_X,
-            365,
+            420 if self.state == "gameover" else 365,
             text=message,
             fill="#d5dbe3",
             font=self.font(12),
