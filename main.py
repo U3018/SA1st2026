@@ -148,6 +148,11 @@ class KnifeOrbitGame:
         self.root.resizable(False, False)
         self.sound = SoundPlayer(root)
 
+        # スコア記録はこのウィンドウを開いている間だけ保持します。
+        self.score = 0
+        self.score_records = []
+        self.best_score = 0
+
         # Canvas（描画用の領域）に丸太、ナイフ、文字を描きます。
         self.canvas = tk.Canvas(
             root,
@@ -202,6 +207,7 @@ class KnifeOrbitGame:
     def restart(self, event=None):
         """ゲームオーバー時などに、レベル1から再開する。"""
         self.level = 1
+        self.score = 0
         self.start_level()
 
     def update(self):
@@ -251,6 +257,7 @@ class KnifeOrbitGame:
 
         if collided:
             self.state = "gameover"
+            self.record_score()
             self.sound.play("gameover")
             return
 
@@ -258,11 +265,17 @@ class KnifeOrbitGame:
         # 投げ先の画面角度から現在の丸太の回転角を引き、
         # 丸太に対する角度として保存します。これで一緒に回転します。
         self.knives.append({"angle": TARGET_ANGLE - self.rotation})
+        self.score += 1
         if self.knives_left == 0:
             self.state = "levelup"
             self.root.after(1100, self.next_level)
         else:
             self.state = "playing"
+
+    def record_score(self):
+        """今回の最終スコアを記録し、起動中の最高記録を更新する。"""
+        self.score_records.append(self.score)
+        self.best_score = max(self.score_records)
 
     def next_level(self):
         """レベルクリア表示の後、次のレベルを開始する。"""
@@ -305,7 +318,7 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             666,
             43,
-            text=f"LEVEL  {self.level:02d}",
+            text=f"SCORE  {self.score:04d}",
             anchor="w",
             fill="#f2bd68",
             font=("Arial", 13, "bold"),
@@ -313,6 +326,14 @@ class KnifeOrbitGame:
         self.canvas.create_text(
             666,
             70,
+            text=f"BEST  {self.best_score:04d}     LEVEL  {self.level:02d}",
+            anchor="w",
+            fill="#aeb8c5",
+            font=("Arial", 10),
+        )
+        self.canvas.create_text(
+            666,
+            91,
             text=f"SPIN SPEED  {self.rotation_speed:.2f}",
             anchor="w",
             fill="#aeb8c5",
@@ -517,10 +538,10 @@ class KnifeOrbitGame:
             outline="",
         )
         self.canvas.create_rectangle(
-            250,
-            260,
-            650,
-            420,
+            225,
+            240,
+            675,
+            460,
             fill="#202630",
             outline="#586372",
             width=2,
@@ -528,23 +549,40 @@ class KnifeOrbitGame:
 
         if self.state == "gameover":
             title = "GAME OVER"
-            message = "Press R to try again"
             color = "#ff8c78"
         else:
             title = "LEVEL CLEAR"
-            message = f"Get ready for level {self.level + 1}"
             color = "#f2bd68"
 
         self.canvas.create_text(
             CENTER_X,
-            315,
+            285,
             text=title,
             fill=color,
             font=("Arial", 26, "bold"),
         )
+        if self.state == "gameover":
+            self.canvas.create_text(
+                CENTER_X,
+                340,
+                text=f"FINAL SCORE  {self.score:04d}",
+                fill="#d5dbe3",
+                font=("Arial", 15, "bold"),
+            )
+            self.canvas.create_text(
+                CENTER_X,
+                375,
+                text=f"SESSION BEST  {self.best_score:04d}",
+                fill="#f2bd68",
+                font=("Arial", 15, "bold"),
+            )
+            message = "Press R to try again"
+        else:
+            message = f"Get ready for level {self.level + 1}"
+
         self.canvas.create_text(
             CENTER_X,
-            365,
+            420,
             text=message,
             fill="#d5dbe3",
             font=("Arial", 12),
